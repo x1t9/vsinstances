@@ -75,7 +75,7 @@ namespace VSLauncherInstaller
 
         private void InitializeUI()
         {
-            this.Text = "VS Launcher Setup v1.3.0";
+            this.Text = "VS Launcher Setup v1.4.0";
             this.Size = new Size(540, 440);
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
@@ -95,7 +95,7 @@ namespace VSLauncherInstaller
 
             Label lblTitle = new Label
             {
-                Text = "VS Launcher Setup v1.3.0",
+                Text = "VS Launcher Setup v1.4.0",
                 ForeColor = Color.White,
                 Font = new Font("Segoe UI", 13F, FontStyle.Bold),
                 Location = new Point(14, 10),
@@ -338,7 +338,14 @@ namespace VSLauncherInstaller
                 // 2. Create/update _template folder & launch.bat
                 string templateDir = Path.Combine(dest, "_template");
                 Directory.CreateDirectory(templateDir);
-                string templateBat = "@echo off\r\nstart \"\" \"%~dp0..\\vscode\\Code.exe\" --user-data-dir \"%~dp0user-data\" --extensions-dir \"%~dp0..\\extensions\" --new-window %*\r\n";
+                string templateBat = "@echo off\r\n"
+                    + "if not exist \"%~dp0Code.exe\" (\r\n"
+                    + "  echo Portable VS Code files are missing. Open VS Launcher to repair this instance.\r\n"
+                    + "  exit /b 1\r\n"
+                    + ")\r\n"
+                    + "if not exist \"%~dp0data\\user-data\" mkdir \"%~dp0data\\user-data\"\r\n"
+                    + "if not exist \"%~dp0data\\extensions\" mkdir \"%~dp0data\\extensions\"\r\n"
+                    + "start \"\" \"%~dp0Code.exe\" --user-data-dir \"%~dp0data\\user-data\" --extensions-dir \"%~dp0data\\extensions\" --new-window %*\r\n";
                 File.WriteAllText(Path.Combine(templateDir, "launch.bat"), templateBat);
 
                 // 3. Create sample instance1 only for a fresh install with no existing instances
@@ -350,24 +357,27 @@ namespace VSLauncherInstaller
                     string inst1BatPath = Path.Combine(inst1Dir, "launch.bat");
                     if (!File.Exists(inst1BatPath))
                     {
-                        string inst1Bat = "@echo off\r\nstart \"\" \"%~dp0..\\vscode\\Code.exe\" --user-data-dir \"%~dp0user-data\" --extensions-dir \"%~dp0..\\extensions\" --new-window %*\r\n";
+                        string inst1Bat = templateBat;
                         File.WriteAllText(inst1BatPath, inst1Bat);
                     }
+
+                    Directory.CreateDirectory(Path.Combine(inst1Dir, "data", "user-data"));
+                    Directory.CreateDirectory(Path.Combine(inst1Dir, "data", "extensions"));
 
                     string inst1JsonPath = Path.Combine(inst1Dir, "instance.json");
                     if (!File.Exists(inst1JsonPath))
                     {
-                        string inst1Json = "{\r\n  \"name\": \"instance1\",\r\n  \"extensionMode\": \"shared\",\r\n  \"createdAt\": \"" + DateTime.UtcNow.ToString("o") + "\"\r\n}\r\n";
+                        string inst1Json = "{\r\n  \"name\": \"instance1\",\r\n  \"extensionMode\": \"isolated-empty\",\r\n  \"createdAt\": \"" + DateTime.UtcNow.ToString("o") + "\"\r\n}\r\n";
                         File.WriteAllText(inst1JsonPath, inst1Json);
                     }
                 }
 
                 // 4. Create/update README.md
-                string readmeContent = "# VS Launcher v1.3.0 (Portable Multi-Instance Visual Studio Code)\r\n\r\n"
+                string readmeContent = "# VS Launcher v1.4.0 (Portable Multi-Instance Visual Studio Code)\r\n\r\n"
                     + "Welcome to VS Launcher! To get started:\r\n"
                     + "1. Launch Launcher.exe\r\n"
                     + "2. If VS Code core is not installed, click 'Install VS Code' in the top-right header to download and unpack the portable VS Code core.\r\n"
-                    + "3. Create or launch instances; each instance keeps its own persistent VS Code sign-in and extension session. Sign in once per instance.\r\n\r\n"
+                    + "3. Each instance has its own Code.exe link and private data folder for its VS Code profile. Sign in separately in each instance.\r\n\r\n"
                     + "Cloning a profile copies preferences only, not login/session data. If instances were created by cloning in v1.2.0, sign out of affected instances and sign in to each again once to establish independent sessions. Updates preserve existing VS Code core, instances, profiles, extensions, and login sessions. Select an instance and use Rename Selected to change its display name, or Change Extension Mode to switch between the main shared extensions and that instance's local extensions. Mode changes apply on the next launch; running VS Code windows must be restarted. Renaming does not move the instance folder or its existing shortcuts.\r\n";
                 File.WriteAllText(Path.Combine(dest, "README.md"), readmeContent);
 

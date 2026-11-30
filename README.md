@@ -1,13 +1,13 @@
 # VS Launcher
 
-VS Launcher v1.3.0 is a Windows desktop app for managing portable Visual Studio Code instances. Each instance has its own persistent user-data/profile folder for VS Code sign-ins, extension sessions, and editor account state, and can use either the shared extension installation folder or its own local extensions folder.
+VS Launcher v1.4.0 is a Windows desktop app for managing portable Visual Studio Code instances. Each instance has a `Code.exe` symbolic link and a private `data/` folder beside it. The remaining VS Code program files link to the portable core in `vscode/`, so the PC-wide VS Code installation is never used.
 
-Version 1.3.0 launches VS Code with absolute per-instance `--user-data-dir` paths and stops cloning authentication/session storage when copying profile preferences, avoiding shared copied credentials that can sign out another instance. Sign in separately in each instance once; its session is then retained in that instance's profile. Existing profiles and their session files are preserved during updates. If instances were created with **Clone from** in v1.2.0, their copied login credentials may still be shared; sign out of affected instances and sign in to each again once to establish independent sessions. Version 1.2.0 also detects and migrates legacy portable `vscode/data` state, normalizes old launch scripts, and provides an installer that updates existing installs in place.
+Version 1.4.0 stores each instance's profile under `data/user-data/` and its isolated extensions under `data/extensions/`. Existing profiles and extensions are migrated into the new layout. New instances default to isolated extensions; shared extensions remain an optional mode. Version 1.3.0 stopped cloning authentication/session storage when copying preferences, so sign in separately in each instance once. If instances were created with **Clone from** in v1.2.0, sign out of affected instances and sign in to each again once to establish independent sessions.
 
 ## Install and update
 
 - **Installer:** Run `VSLauncherSetup.exe`. It will try to detect an existing VS Launcher installation and preselect it; choose or browse to the correct install folder if needed, then install/update. Existing instances, user data, extensions, shortcuts, and VS Code core are preserved.
-- **Portable:** Extract `installer/VSLauncher-Portable.zip` to a writable folder and run `Launcher.exe`. To update a portable installation, replace `Launcher.exe` (and the installer package if desired) or run the v1.3.0 installer against the existing folder.
+- **Portable:** Extract `installer/VSLauncher-Portable.zip` to a writable folder and run `Launcher.exe`. To update a portable installation, replace `Launcher.exe` (and the installer package if desired) or run the v1.4.0 installer against the existing folder.
 - If the portable VS Code core is not installed yet, click **Install VS Code** in the top-right of the launcher. VS Launcher downloads and extracts the official Windows x64 archive into the `vscode/` subfolder.
 
 The installer and launcher request administrator privileges; approve the Windows UAC prompt. Use a writable install folder to keep application data out of protected directories.
@@ -18,7 +18,7 @@ The Instances list shows the detected instances and their extension mode. Select
 
 - **Launch** starts the selected instance. Double-clicking an instance does the same.
 - **Rename Selected** changes the instance's display name in the launcher and its metadata. Its folder, profile, and existing shortcuts are left in place.
-- **Change Extension Mode** chooses between **Shared with Main** (the root `extensions/` folder) and **Isolated (Custom)** (the instance's `extensions/` folder). Switching modes does not delete either extension folder; existing local extensions remain available if you switch back.
+- **Change Extension Mode** chooses between **Shared with Main** (the root `extensions/` folder) and **Isolated (Custom)** (the instance's `data/extensions/` folder). Switching modes does not delete either extension folder; existing local extensions remain available if you switch back.
 - **Folder** opens the instance folder, **Shortcut** creates a desktop shortcut, and **Delete** permanently removes the selected instance and its user data.
 - **Refresh** rescans instances and checks for VS Code updates.
 
@@ -30,8 +30,9 @@ To create an instance, enter a name, choose its extension mode, and optionally c
 
 - `Launcher.exe` is the VS Launcher application.
 - `vscode/` contains the downloaded VS Code core. It is not included in the repository or portable package.
-- Root `user-data/` and `extensions/` contain the main profile and shared extension installations. Each instance's `user-data/` is its persistent, separate VS Code profile, including authentication and extension session data. The shared extensions folder contains extension files, not instance login state.
-- Each instance folder contains `launch.bat` and `instance.json`; `user-data/` and optional `extensions/` are created locally and are ignored by Git.
+- Root `user-data/` and `extensions/` contain the main profile and shared extension installations. Each instance's `data/user-data/` is its persistent, separate VS Code profile, including authentication and extension session data. The shared extensions folder contains extension files, not instance login state.
+- Each instance folder contains a `Code.exe` symbolic link, `launch.bat`, `instance.json`, and private `data/user-data/` and `data/extensions/` directories.
+- Release packages contain the launcher and setup only; the VS Code portable core is downloaded separately into `vscode/`.
 - `_template/launch.bat` is a sample launch script.
 
 ## Build

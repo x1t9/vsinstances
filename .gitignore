@@ -8,6 +8,7 @@ vscode_update.zip
 # Ignore instance personal data, caches, workspaces & isolated extension downloads
 **/user-data/
 **/extensions/
+**/vscode/data/
 !vscode/data/extensions/
 
 # Temporary and IDE files

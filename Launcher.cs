@@ -191,7 +191,7 @@ namespace VSLauncher
 
         private void InitializeUI()
         {
-            this.Text = "VS Launcher v1.3.0 (Administrator)";
+            this.Text = "VS Launcher v1.4.0 (Administrator)";
             this.Size = new Size(930, 550);
             this.MinimumSize = new Size(840, 480);
             this.StartPosition = FormStartPosition.CenterScreen;
@@ -217,7 +217,7 @@ namespace VSLauncher
 
             lblTitle = new Label
             {
-                Text = "VS Launcher v1.3.0",
+                Text = "VS Launcher v1.4.0",
                 ForeColor = Color.White,
                 Font = new Font("Segoe UI", 13F, FontStyle.Bold),
                 Location = new Point(0, 9),
@@ -406,7 +406,6 @@ namespace VSLauncher
                 Text = "Shared with Main (Zero space)",
                 Location = new Point(8, 18),
                 AutoSize = true,
-                Checked = true,
                 Font = new Font("Segoe UI", 8F, FontStyle.Regular),
                 ForeColor = Color.FromArgb(30, 30, 30)
             };
@@ -424,6 +423,7 @@ namespace VSLauncher
                 Text = "Isolated (Empty folder)",
                 Location = new Point(8, 50),
                 AutoSize = true,
+                Checked = true,
                 Font = new Font("Segoe UI", 8F, FontStyle.Regular),
                 ForeColor = Color.FromArgb(30, 30, 30)
             };
@@ -894,6 +894,7 @@ namespace VSLauncher
             int nextIndex = 1;
 
             List<InstanceInfo> instances = new List<InstanceInfo>();
+            List<string> layoutErrors = new List<string>();
 
             foreach (string dir in dirs)
             {
@@ -963,11 +964,20 @@ namespace VSLauncher
                 }
 
                 bool useSharedExtensions = extMode == "Shared";
+                try
+                {
+                    EnsureInstancePortableLayout(dir, extMode);
+                }
+                catch (Exception ex)
+                {
+                    layoutErrors.Add(dirName + ": " + ex.Message);
+                }
+
                 string canonicalBat = BuildLaunchScript(useSharedExtensions);
                 if (useSharedExtensions)
                     Directory.CreateDirectory(sharedExtDir);
                 else
-                    Directory.CreateDirectory(Path.Combine(dir, "extensions"));
+                    Directory.CreateDirectory(Path.Combine(dir, "data", "extensions"));
 
                 try
                 {
@@ -1011,6 +1021,14 @@ namespace VSLauncher
             lblStatus.Text = string.Format("{0} instance(s) found.", count);
 
             Task.Run(() => CalculateSizes(instances));
+
+            if (layoutErrors.Count > 0)
+            {
+                lblStatus.Text = "Some instance files could not be linked.";
+                MessageBox.Show("Could not prepare these portable instance folders:\r\n\r\n"
+                    + string.Join("\r\n", layoutErrors.ToArray()),
+                    "Instance Setup Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void CalculateSizes(List<InstanceInfo> instances)
@@ -1018,12 +1036,12 @@ namespace VSLauncher
             foreach (var inst in instances)
             {
                 long udSize = 0;
-                string udDir = Path.Combine(inst.DirectoryPath, "user-data");
+                string udDir = Path.Combine(inst.DirectoryPath, "data", "user-data");
                 if (Directory.Exists(udDir))
                     udSize = GetDirectorySize(udDir);
 
                 long extSize = 0;
-                string localExtDir = Path.Combine(inst.DirectoryPath, "extensions");
+                string localExtDir = Path.Combine(inst.DirectoryPath, "data", "extensions");
                 if (Directory.Exists(localExtDir))
                     extSize = GetDirectorySize(localExtDir);
                 else if (inst.ExtensionMode.StartsWith("Shared"))
@@ -1132,10 +1150,10 @@ namespace VSLauncher
             {
                 EnsureIsolatedVSCodeDataReady();
                 bool useSharedExtensions = info.ExtensionMode == "Shared";
-                string userDataDir = Path.Combine(info.DirectoryPath, "user-data");
+                string userDataDir = Path.Combine(info.DirectoryPath, "data", "user-data");
                 string extensionsDir = useSharedExtensions
                     ? sharedExtDir
-                    : Path.Combine(info.DirectoryPath, "extensions");
+                    : Path.Combine(info.DirectoryPath, "data", "extensions");
 
                 string canonicalBat = BuildLaunchScript(useSharedExtensions);
                 string currentBat = ReadAllTextSafe(info.BatPath);
@@ -1320,7 +1338,7 @@ namespace VSLauncher
                 oldBatch = File.ReadAllText(info.BatPath);
                 if (newMode != "shared")
                 {
-                    string extensionsDir = Path.Combine(info.DirectoryPath, "extensions");
+                    string extensionsDir = Path.Combine(info.DirectoryPath, "data", "extensions");
                     localExtensionsCreated = !Directory.Exists(extensionsDir);
                     Directory.CreateDirectory(extensionsDir);
                 }
@@ -1342,7 +1360,7 @@ namespace VSLauncher
                     if (oldJson != null) File.WriteAllText(info.JsonPath, oldJson, new UTF8Encoding(false));
                     if (localExtensionsCreated)
                     {
-                        string extensionsDir = Path.Combine(info.DirectoryPath, "extensions");
+                        string extensionsDir = Path.Combine(info.DirectoryPath, "data", "extensions");
                         if (Directory.Exists(extensionsDir) && Directory.GetFileSystemEntries(extensionsDir).Length == 0)
                             Directory.Delete(extensionsDir);
                     }
@@ -1409,9 +1427,120 @@ namespace VSLauncher
         {
             string extensionsDirectory = useSharedExtensions
                 ? @"%~dp0..\extensions"
-                : @"%~dp0extensions";
-            return "@echo off\r\nstart \"\" \"%~dp0..\\vscode\\Code.exe\" --user-data-dir \"%~dp0user-data\" --extensions-dir \"" + extensionsDirectory + "\" --new-window %*\r\n";
+                : @"%~dp0data\extensions";
+            return "@echo off\r\n"
+                + "if not exist \"%~dp0Code.exe\" (\r\n"
+                + "  echo Portable VS Code files are missing. Open VS Launcher to repair this instance.\r\n"
+                + "  exit /b 1\r\n"
+                + ")\r\n"
+                + "if not exist \"%~dp0data\\user-data\" mkdir \"%~dp0data\\user-data\"\r\n"
+                + "if not exist \"" + extensionsDirectory + "\" mkdir \"" + extensionsDirectory + "\"\r\n"
+                + "start \"\" \"%~dp0Code.exe\" --user-data-dir \"%~dp0data\\user-data\" --extensions-dir \"" + extensionsDirectory + "\" --new-window %*\r\n";
         }
+
+        private void EnsureInstancePortableLayout(string instanceDir, string extensionMode)
+        {
+            string instanceDataDir = Path.Combine(instanceDir, "data");
+            string instanceUserDataDir = Path.Combine(instanceDataDir, "user-data");
+            string instanceExtensionsDir = Path.Combine(instanceDataDir, "extensions");
+            string nestedDataDir = Path.Combine(instanceDir, "vscode", "data");
+            string legacyUserDataDir = Path.Combine(instanceDir, "user-data");
+            string legacyExtensionsDir = Path.Combine(instanceDir, "extensions");
+
+            if (Directory.Exists(instanceDataDir)
+                && (File.GetAttributes(instanceDataDir) & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("The instance data folder must not be a symbolic link.");
+
+            Directory.CreateDirectory(instanceDataDir);
+
+            if (!Directory.Exists(instanceUserDataDir))
+            {
+                if (Directory.Exists(legacyUserDataDir))
+                    Directory.Move(legacyUserDataDir, instanceUserDataDir);
+                else if (Directory.Exists(Path.Combine(nestedDataDir, "user-data")))
+                    CopyDirectoryContentsIfMissing(Path.Combine(nestedDataDir, "user-data"), instanceUserDataDir);
+            }
+
+            if (!Directory.Exists(instanceExtensionsDir))
+            {
+                if (Directory.Exists(legacyExtensionsDir))
+                    Directory.Move(legacyExtensionsDir, instanceExtensionsDir);
+                else if (Directory.Exists(Path.Combine(nestedDataDir, "extensions")))
+                    CopyDirectoryContentsIfMissing(Path.Combine(nestedDataDir, "extensions"), instanceExtensionsDir);
+            }
+
+            Directory.CreateDirectory(instanceUserDataDir);
+            Directory.CreateDirectory(instanceExtensionsDir);
+
+            bool copyMainExtensions = string.Equals(extensionMode, "isolated-copy", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(extensionMode, "Isolated (Copy)", StringComparison.OrdinalIgnoreCase);
+            if (copyMainExtensions
+                && Directory.GetFileSystemEntries(instanceExtensionsDir).Length == 0
+                && Directory.Exists(sharedExtDir))
+                CopyDirectoryRecursive(sharedExtDir, instanceExtensionsDir);
+
+            if (Directory.Exists(vscodeDir))
+            {
+                foreach (string sourceDir in Directory.GetDirectories(vscodeDir))
+                {
+                    if (Path.GetFileName(sourceDir).Equals("data", StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    string linkPath = Path.Combine(instanceDir, Path.GetFileName(sourceDir));
+                    if (!PathEntryExists(linkPath))
+                        CreateSymbolicLink(linkPath, sourceDir, true);
+                }
+
+                foreach (string sourceFile in Directory.GetFiles(vscodeDir))
+                {
+                    string linkPath = Path.Combine(instanceDir, Path.GetFileName(sourceFile));
+                    if (!PathEntryExists(linkPath))
+                        CreateSymbolicLink(linkPath, sourceFile, false);
+                }
+            }
+
+            string instanceCodePath = Path.Combine(instanceDir, "Code.exe");
+            if (File.Exists(instanceCodePath)
+                && (File.GetAttributes(instanceCodePath) & FileAttributes.ReparsePoint) == 0)
+                throw new IOException("The instance Code.exe must link to the portable core.");
+
+            if (!string.Equals(ReadAllTextSafe(Path.Combine(instanceDir, "launch.bat")),
+                BuildLaunchScript(extensionMode == "Shared"), StringComparison.Ordinal))
+                File.WriteAllText(Path.Combine(instanceDir, "launch.bat"),
+                    BuildLaunchScript(extensionMode == "Shared"), new UTF8Encoding(false));
+        }
+
+        private static bool PathEntryExists(string path)
+        {
+            try
+            {
+                File.GetAttributes(path);
+                return true;
+            }
+            catch (FileNotFoundException)
+            {
+                return false;
+            }
+            catch (DirectoryNotFoundException)
+            {
+                return false;
+            }
+        }
+
+        private static void CreateSymbolicLink(string linkPath, string targetPath, bool isDirectory)
+        {
+            uint flags = (isDirectory ? 1u : 0u) | 2u;
+            if (!CreateSymbolicLinkNative(linkPath, targetPath, flags))
+            {
+                flags = isDirectory ? 1u : 0u;
+                if (!CreateSymbolicLinkNative(linkPath, targetPath, flags))
+                    throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(),
+                        "Could not link portable VS Code file '" + linkPath + "' to '" + targetPath + "'.");
+            }
+        }
+
+        [DllImport("kernel32.dll", EntryPoint = "CreateSymbolicLinkW", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool CreateSymbolicLinkNative(string linkPath, string targetPath, uint flags);
 
         private void LaunchVSCodeProfile(string userDataDir, string extensionsDir)
         {
@@ -1466,13 +1595,13 @@ namespace VSLauncher
         private bool ScriptUsesExpectedIsolation(string batContent, bool useSharedExtensions)
         {
             if (string.IsNullOrEmpty(batContent)) return false;
-            if (batContent.IndexOf(@"vscode\data", StringComparison.OrdinalIgnoreCase) >= 0) return false;
-            if (!Regex.IsMatch(batContent, @"--user-data-dir\s+""?%~dp0user-data""?", RegexOptions.IgnoreCase)) return false;
+            if (!Regex.IsMatch(batContent, @"--user-data-dir\s+""?%~dp0data[\\/]user-data""?", RegexOptions.IgnoreCase)) return false;
             if (batContent.IndexOf("--new-window", StringComparison.OrdinalIgnoreCase) < 0) return false;
+            if (batContent.IndexOf("%~dp0Code.exe", StringComparison.OrdinalIgnoreCase) < 0) return false;
 
             if (useSharedExtensions)
                 return Regex.IsMatch(batContent, @"--extensions-dir\s+""?%~dp0\.\.[\\/]extensions""?", RegexOptions.IgnoreCase);
-            return Regex.IsMatch(batContent, @"--extensions-dir\s+""?%~dp0extensions""?", RegexOptions.IgnoreCase);
+            return Regex.IsMatch(batContent, @"--extensions-dir\s+""?%~dp0data[\\/]extensions""?", RegexOptions.IgnoreCase);
         }
 
         private void EnsureIsolatedVSCodeDataReady()
@@ -1588,7 +1717,7 @@ namespace VSLauncher
             btnCreate.Enabled = false;
             lblStatus.Text = string.Format("Creating instance '{0}'...", name);
 
-            string extMode = "shared";
+            string extMode = "isolated-empty";
             if (rbExtIsolatedEmpty.Checked) extMode = "isolated-empty";
             else if (rbExtIsolatedCopy.Checked) extMode = "isolated-copy";
 
@@ -1603,7 +1732,9 @@ namespace VSLauncher
                 try
                 {
                     Directory.CreateDirectory(targetDir);
-                    string userDataDir = Path.Combine(targetDir, "user-data");
+                    string dataDir = Path.Combine(targetDir, "data");
+                    Directory.CreateDirectory(dataDir);
+                    string userDataDir = Path.Combine(dataDir, "user-data");
                     Directory.CreateDirectory(userDataDir);
 
                     // Extension setup
@@ -1614,7 +1745,7 @@ namespace VSLauncher
                     }
                     else
                     {
-                        string instanceExtDir = Path.Combine(targetDir, "extensions");
+                        string instanceExtDir = Path.Combine(dataDir, "extensions");
                         Directory.CreateDirectory(instanceExtDir);
 
                         if (extMode == "isolated-copy" && Directory.Exists(sharedExtDir))
@@ -1636,7 +1767,9 @@ namespace VSLauncher
                     // Profile cloning
                     if (cloneProfile && cloneSource != null)
                     {
-                        string srcUserData = Path.Combine(cloneSource.DirectoryPath, "user-data");
+                        string srcUserData = Path.Combine(cloneSource.DirectoryPath, "data", "user-data");
+                        if (!Directory.Exists(srcUserData))
+                            srcUserData = Path.Combine(cloneSource.DirectoryPath, "user-data");
                         if (Directory.Exists(srcUserData))
                         {
                             CopyProfilePreferences(srcUserData, userDataDir);
@@ -1671,7 +1804,7 @@ namespace VSLauncher
                                 bool useSharedExtensions = extMode == "shared";
                                 string extensionsDir = useSharedExtensions
                                     ? sharedExtDir
-                                    : Path.Combine(targetDir, "extensions");
+                                    : Path.Combine(targetDir, "data", "extensions");
                                 LaunchVSCodeProfile(userDataDir, extensionsDir);
                             }
                             else
