@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.5.0
+
+- Copy `Code.exe` into each instance so VS Code portable mode uses the adjacent per-instance `data/user-data` profile instead of resolving the shared core path; preserve each instance's GitHub sign-in across launches.
+- Migrate existing instances to the corrected portable layout without overwriting profile data.
+- Add Shared Core and Separate VS Code modes, with safe core refresh and version-specific folder handling.
+
 ## v1.3.0
 
 - Launch each instance directly with absolute, instance-specific user-data and extension paths so VS Code authentication and editor state remain scoped to that instance across launches.

@@ -1,39 +1,33 @@
-# VS Launcher
+# VS Launcher v1.5.0 (Portable Multi-Instance Visual Studio Code)
 
-VS Launcher v1.4.0 is a Windows desktop app for managing portable Visual Studio Code instances. Each instance has a `Code.exe` symbolic link and a private `data/` folder beside it. The remaining VS Code program files link to the portable core in `vscode/`, so the PC-wide VS Code installation is never used.
-
-Version 1.4.0 stores each instance's profile under `data/user-data/` and its isolated extensions under `data/extensions/`. Existing profiles and extensions are migrated into the new layout. New instances default to isolated extensions; shared extensions remain an optional mode. Version 1.3.0 stopped cloning authentication/session storage when copying preferences, so sign in separately in each instance once. If instances were created with **Clone from** in v1.2.0, sign out of affected instances and sign in to each again once to establish independent sessions.
+VS Launcher manages portable VS Code instances. Each instance has its own `Code.exe` beside a private `data/` folder. This placement matters: VS Code portable mode uses the `data/` folder beside the executable and can ignore `--user-data-dir`. The launcher therefore copies `Code.exe` into each instance so that its GitHub sign-in, settings, and extension state persist in that instance across launches and updates.
 
 ## Install and update
 
-- **Installer:** Run `VSLauncherSetup.exe`. It will try to detect an existing VS Launcher installation and preselect it; choose or browse to the correct install folder if needed, then install/update. Existing instances, user data, extensions, shortcuts, and VS Code core are preserved.
-- **Portable:** Extract `installer/VSLauncher-Portable.zip` to a writable folder and run `Launcher.exe`. To update a portable installation, replace `Launcher.exe` (and the installer package if desired) or run the v1.4.0 installer against the existing folder.
-- If the portable VS Code core is not installed yet, click **Install VS Code** in the top-right of the launcher. VS Launcher downloads and extracts the official Windows x64 archive into the `vscode/` subfolder.
+- **Installer:** Run `VSLauncherSetup.exe`. It detects an existing installation when possible; choose or browse to the correct folder, then install or update. Existing instance profiles, extensions, and the VS Code core are preserved.
+- **Portable:** Extract `installer/VSLauncher-Portable.zip` to a writable folder and run `Launcher.exe`. To update, replace the launcher and installer files without removing instance folders.
+- If the portable VS Code core is not installed, click **Install VS Code**. The official Windows x64 archive is downloaded into `vscode/`.
 
-The installer and launcher request administrator privileges; approve the Windows UAC prompt. Use a writable install folder to keep application data out of protected directories.
+The launcher and installer request administrator privileges. Approve the Windows UAC prompt and use a writable installation folder.
 
 ## Use instances
 
-The Instances list shows the detected instances and their extension mode. Select an instance and use the buttons below the list:
+Create an instance and choose one of the core modes:
 
-- **Launch** starts the selected instance. Double-clicking an instance does the same.
-- **Rename Selected** changes the instance's display name in the launcher and its metadata. Its folder, profile, and existing shortcuts are left in place.
-- **Change Extension Mode** chooses between **Shared with Main** (the root `extensions/` folder) and **Isolated (Custom)** (the instance's `data/extensions/` folder). Switching modes does not delete either extension folder; existing local extensions remain available if you switch back.
-- **Folder** opens the instance folder, **Shortcut** creates a desktop shortcut, and **Delete** permanently removes the selected instance and its user data.
-- **Refresh** rescans instances and checks for VS Code updates.
+- **Shared Core** links VS Code core files and folders from `vscode/` into the instance, while copying `Code.exe`.
+- **Create Separate VS Code** copies the VS Code core into the instance.
 
-Extension mode changes are saved immediately and apply the next time the instance is launched. If it is already running, close and relaunch its VS Code window to use the new extension folder. Shared mode uses the same extensions as **Open Main**.
+Both modes keep the instance's profile and extensions in `data/user-data/` and `data/extensions/`. Existing instances are migrated to this layout without replacing profile files. Sign in once in each instance; sessions are not copied from the main VS Code profile or another instance. Profile cloning copies settings, keybindings, tasks, and snippets only.
 
-To create an instance, enter a name, choose its extension mode, and optionally clone profile preferences or create a desktop shortcut. Cloning copies settings, keybindings, tasks, and snippets only; authentication/session data is never copied, so sign in separately in each instance. **Isolated (Copy from Main)** copies the current main extensions once; later changes to the main extension folder are not synchronized.
+Select an instance to launch it, open its folder, create a desktop shortcut, rename it, refresh the instance list, or delete it and its data. Shortcuts launch the instance directly. Shared Core links additional version-specific core folders during refresh; Separate VS Code copies new folders and refreshes its core after VS Code updates.
 
 ## Files and data
 
 - `Launcher.exe` is the VS Launcher application.
-- `vscode/` contains the downloaded VS Code core. It is not included in the repository or portable package.
-- Root `user-data/` and `extensions/` contain the main profile and shared extension installations. Each instance's `data/user-data/` is its persistent, separate VS Code profile, including authentication and extension session data. The shared extensions folder contains extension files, not instance login state.
-- Each instance folder contains a `Code.exe` symbolic link, `launch.bat`, `instance.json`, and private `data/user-data/` and `data/extensions/` directories.
-- Release packages contain the launcher and setup only; the VS Code portable core is downloaded separately into `vscode/`.
-- `_template/launch.bat` is a sample launch script.
+- `vscode/` contains the downloaded VS Code core; it is not included in the repository or portable package.
+- Root `user-data/` and `extensions/` are used by **Open Main**. Each instance's `data/user-data/` is its persistent, separate VS Code profile, including its authentication/session state.
+- Instance folders contain `Code.exe`, `launch.bat`, `instance.json`, and private `data/user-data/` and `data/extensions/` folders.
+- `_template/launch.bat` is the sample instance launch script.
 
 ## Build
 
@@ -43,16 +37,14 @@ Build the Windows launcher from source with the .NET SDK:
 dotnet build Launcher.csproj -c Release
 ```
 
-The project targets .NET Framework 4.8 and restores its reference assemblies through NuGet. The resulting executable is written to `bin/Release/net48/Launcher.exe`.
-
-To build the installer after building `Launcher.csproj`, run:
+The project targets .NET Framework 4.8 and restores its reference assemblies through NuGet. To build the installer after building the launcher, copy the built launcher to the repository root and build the installer project:
 
 ```powershell
 Copy-Item bin\Release\net48\Launcher.exe Launcher.exe
-dotnet build installer/VSLauncherSetup.csproj -c Release
+dotnet build installer\VSLauncherSetup.csproj -c Release
 ```
 
-The installer project embeds the root `Launcher.exe` as its payload. The built installer is written to `installer/bin/Release/net48/VSLauncherSetup.exe`.
+The installer embeds the root `Launcher.exe`.
 
 ## License
 

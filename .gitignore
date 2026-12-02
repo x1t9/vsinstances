@@ -11,6 +11,15 @@ vscode_update.zip
 **/vscode/data/
 !vscode/data/extensions/
 
+# VS Code core payloads linked or copied into tracked instance folders
+/instance*/Code.exe
+/instance*/Code.VisualElementsManifest.xml
+/instance*/appx
+/instance*/bin
+/instance*/policies
+/instance*/tools
+/instance*/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]
+
 # Temporary and IDE files
 *.tmp
 *.log
