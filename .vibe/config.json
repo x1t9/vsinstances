@@ -1,0 +1,39 @@
+{
+  "version": "1.0.0",
+  "agentMemory": {
+    "enabled": true
+  },
+  "claudeCode": {
+    "mode": "auto"
+  },
+  "agentHub": {
+    "enabled": true,
+    "skills": [],
+    "prompts": {
+      "preloaded": [
+        "plan-feature",
+        "code-review",
+        "security-check",
+        "code-concurrency"
+      ],
+      "custom": []
+    }
+  },
+  "docs": {
+    "enabled": true,
+    "files": {
+      "prd": true,
+      "architecture": true,
+      "tasks": true,
+      "documentation": false,
+      "implementation": false,
+      "introduction": true,
+      "contributing": false
+    },
+    "custom": []
+  },
+  "vibeControl": {
+    "backupRetention": 5,
+    "gitManage": "auto"
+  }
+}

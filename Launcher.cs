@@ -151,11 +151,9 @@ namespace VSLauncher
 
         // Create Instance controls
         private TextBox txtNewName;
-        private RadioButton rbCoreShared;
-        private RadioButton rbCoreSeparate;
-        private RadioButton rbProfileEmpty;
-        private RadioButton rbProfileClone;
-        private ComboBox cbCloneSource;
+        private RadioButton rbTypeSharedExt;
+        private RadioButton rbTypeSharedEmpty;
+        private RadioButton rbTypeSeparate;
         private CheckBox chkLaunchNow;
         private CheckBox chkCreateShortcut;
         private Button btnCreate;
@@ -190,7 +188,7 @@ namespace VSLauncher
 
         private void InitializeUI()
         {
-            this.Text = "VS Launcher v1.5.0 (Administrator)";
+            this.Text = "VS Launcher v1.6.0 (Administrator)";
             this.Size = new Size(930, 550);
             this.MinimumSize = new Size(840, 480);
             this.StartPosition = FormStartPosition.CenterScreen;
@@ -216,7 +214,7 @@ namespace VSLauncher
 
             lblTitle = new Label
             {
-                Text = "VS Launcher v1.5.0",
+                Text = "VS Launcher v1.6.0",
                 ForeColor = Color.White,
                 Font = new Font("Segoe UI", 13F, FontStyle.Bold),
                 Location = new Point(0, 9),
@@ -389,104 +387,76 @@ namespace VSLauncher
             pnlCreateContent.Controls.Add(txtNewName);
             y += 28;
 
-            GroupBox gbCore = new GroupBox
+            GroupBox gbInstanceType = new GroupBox
             {
-                Text = "VS Code Core",
+                Text = "Instance Type",
                 Location = new Point(2, y),
-                Size = new Size(255, 96),
+                Size = new Size(255, 146),
                 Font = new Font("Segoe UI", 8F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(0, 102, 204)
             };
-            pnlCreateContent.Controls.Add(gbCore);
+            pnlCreateContent.Controls.Add(gbInstanceType);
 
-            rbCoreShared = new RadioButton
+            rbTypeSharedExt = new RadioButton
             {
-                Text = "Shared Core",
+                Text = "Shared core + shared extensions",
                 Location = new Point(8, 18),
                 AutoSize = true,
                 Checked = true,
                 Font = new Font("Segoe UI", 8F, FontStyle.Regular),
                 ForeColor = Color.FromArgb(30, 30, 30)
             };
-            Label lblDescSharedCore = new Label
+            Label lblDescSharedExt = new Label
             {
-                Text = "Links core files; copies Code.exe.",
+                Text = "Links core; uses the shared extensions folder.",
                 Location = new Point(24, 34),
                 AutoSize = true,
                 ForeColor = Color.FromArgb(120, 120, 120),
                 Font = new Font("Segoe UI", 7.5F)
             };
 
-            rbCoreSeparate = new RadioButton
+            rbTypeSharedEmpty = new RadioButton
             {
-                Text = "Create Separate VS Code",
-                Location = new Point(8, 54),
+                Text = "Shared core + empty extensions",
+                Location = new Point(8, 56),
                 AutoSize = true,
                 Font = new Font("Segoe UI", 8F, FontStyle.Regular),
                 ForeColor = Color.FromArgb(30, 30, 30)
             };
-
-            Label lblDescSeparateCore = new Label
+            Label lblDescSharedEmpty = new Label
             {
-                Text = "Copies the full core into the instance.",
-                Location = new Point(24, 70),
+                Text = "Links core; each instance starts with no extensions.",
+                Location = new Point(24, 72),
                 AutoSize = true,
                 ForeColor = Color.FromArgb(120, 120, 120),
                 Font = new Font("Segoe UI", 7.5F)
             };
 
-            gbCore.Controls.Add(rbCoreShared);
-            gbCore.Controls.Add(lblDescSharedCore);
-            gbCore.Controls.Add(rbCoreSeparate);
-            gbCore.Controls.Add(lblDescSeparateCore);
-
-            y += 102;
-
-            // Profile group
-            GroupBox gbProfile = new GroupBox
+            rbTypeSeparate = new RadioButton
             {
-                Text = "Profile Settings",
-                Location = new Point(2, y),
-                Size = new Size(255, 80),
-                Font = new Font("Segoe UI", 8F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(60, 60, 60)
-            };
-            pnlCreateContent.Controls.Add(gbProfile);
-
-            rbProfileEmpty = new RadioButton
-            {
-                Text = "Fresh Profile (Empty settings)",
-                Location = new Point(8, 16),
-                AutoSize = true,
-                Checked = true,
-                Font = new Font("Segoe UI", 8F, FontStyle.Regular),
-                ForeColor = Color.FromArgb(30, 30, 30)
-            };
-
-            rbProfileClone = new RadioButton
-            {
-                Text = "Clone settings only:",
-                Location = new Point(8, 36),
+                Text = "Fully separate (copy main)",
+                Location = new Point(8, 94),
                 AutoSize = true,
                 Font = new Font("Segoe UI", 8F, FontStyle.Regular),
                 ForeColor = Color.FromArgb(30, 30, 30)
             };
-
-            cbCloneSource = new ComboBox
+            Label lblDescSeparate = new Label
             {
-                Location = new Point(125, 34),
-                Size = new Size(120, 21),
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Enabled = false,
-                Font = new Font("Segoe UI", 8F)
+                Text = "Copies core, extensions, and settings. No sharing.",
+                Location = new Point(24, 110),
+                AutoSize = true,
+                ForeColor = Color.FromArgb(120, 120, 120),
+                Font = new Font("Segoe UI", 7.5F)
             };
-            rbProfileClone.CheckedChanged += (s, e) => cbCloneSource.Enabled = rbProfileClone.Checked;
 
-            gbProfile.Controls.Add(rbProfileEmpty);
-            gbProfile.Controls.Add(rbProfileClone);
-            gbProfile.Controls.Add(cbCloneSource);
+            gbInstanceType.Controls.Add(rbTypeSharedExt);
+            gbInstanceType.Controls.Add(lblDescSharedExt);
+            gbInstanceType.Controls.Add(rbTypeSharedEmpty);
+            gbInstanceType.Controls.Add(lblDescSharedEmpty);
+            gbInstanceType.Controls.Add(rbTypeSeparate);
+            gbInstanceType.Controls.Add(lblDescSeparate);
 
-            y += 86;
+            y += 152;
 
             chkLaunchNow = new CheckBox
             {
@@ -864,7 +834,6 @@ namespace VSLauncher
         public void RefreshInstances()
         {
             lvInstances.Items.Clear();
-            cbCloneSource.Items.Clear();
 
             if (!Directory.Exists(rootDir)) return;
 
@@ -899,7 +868,6 @@ namespace VSLauncher
                 }
 
                 string instanceName = dirName;
-                string extMode = "Shared";
                 string detectedJsonMode = "shared";
                 string coreMode = "Shared Core";
                 string detectedCoreMode = "shared";
@@ -920,26 +888,16 @@ namespace VSLauncher
                             detectedCoreMode = "separate";
                         }
 
-                        if (json.Contains("\"isolated-copy\"")) { extMode = "Isolated (Copy)"; detectedJsonMode = "isolated-copy"; }
-                        else if (json.Contains("\"isolated-empty\"")) { extMode = "Isolated (Empty)"; detectedJsonMode = "isolated-empty"; }
-                        else if (json.Contains("\"isolated\"")) { extMode = "Isolated (Custom)"; detectedJsonMode = "isolated"; }
-                        else if (json.Contains("\"shared\"")) { extMode = "Shared"; detectedJsonMode = "shared"; }
+                        if (json.Contains("\"isolated-copy\"")) detectedJsonMode = "isolated-copy";
+                        else if (json.Contains("\"isolated-empty\"")) detectedJsonMode = "isolated-empty";
+                        else if (json.Contains("\"isolated\"")) detectedJsonMode = "isolated";
+                        else if (json.Contains("\"shared\"")) detectedJsonMode = "shared";
                     }
                     catch { }
                 }
                 else if (hasBat)
                 {
-                    if (IsSharedExtensionsScript(batContent))
-                    {
-                        extMode = "Shared";
-                        detectedJsonMode = "shared";
-                    }
-                    else
-                    {
-                        extMode = "Isolated (Empty)";
-                        detectedJsonMode = "isolated-empty";
-                    }
-
+                    detectedJsonMode = IsSharedExtensionsScript(batContent) ? "shared" : "isolated-empty";
                     try
                     {
                         string genJson = string.Format("{{\r\n  \"name\": \"{0}\",\r\n  \"extensionMode\": \"{1}\",\r\n  \"createdAt\": \"{2}\"\r\n}}\r\n",
@@ -950,10 +908,11 @@ namespace VSLauncher
                     catch { }
                 }
 
-                bool useSharedExtensions = extMode == "Shared";
+                string extMode = ExtensionModeLabel(detectedJsonMode);
+                bool useSharedExtensions = IsSharedExtensionsMode(detectedJsonMode);
                 try
                 {
-                    EnsureInstancePortableLayout(dir, extMode, detectedCoreMode);
+                    EnsureInstancePortableLayout(dir, detectedJsonMode, detectedCoreMode);
                 }
                 catch (Exception ex)
                 {
@@ -961,10 +920,6 @@ namespace VSLauncher
                 }
 
                 string canonicalBat = BuildLaunchScript(useSharedExtensions);
-                if (useSharedExtensions)
-                    Directory.CreateDirectory(sharedExtDir);
-                else
-                    Directory.CreateDirectory(Path.Combine(dir, "data", "extensions"));
 
                 try
                 {
@@ -999,11 +954,7 @@ namespace VSLauncher
                 item.Tag = info;
 
                 lvInstances.Items.Add(item);
-                cbCloneSource.Items.Add(info);
             }
-
-            if (cbCloneSource.Items.Count > 0)
-                cbCloneSource.SelectedIndex = 0;
 
             txtNewName.Text = "instance" + nextIndex;
             lblStatus.Text = string.Format("{0} instance(s) found.", count);
@@ -1358,8 +1309,10 @@ namespace VSLauncher
                 + "  exit /b 1\r\n"
                 + ")\r\n"
                 + "if not exist \"%~dp0data\\user-data\" mkdir \"%~dp0data\\user-data\"\r\n"
+                + "if not exist \"%~dp0data\\shared-data\" mkdir \"%~dp0data\\shared-data\"\r\n"
                 + "if not exist \"" + extensionsDirectory + "\" mkdir \"" + extensionsDirectory + "\"\r\n"
-                + "start \"\" \"%~dp0Code.exe\" --user-data-dir \"%~dp0data\\user-data\" --extensions-dir \"" + extensionsDirectory + "\" --new-window %*\r\n";
+                + "set \"VSCODE_PORTABLE=%~dp0data\"\r\n"
+                + "start \"\" \"%~dp0Code.exe\" --user-data-dir \"%~dp0data\\user-data\" --extensions-dir \"" + extensionsDirectory + "\" --shared-data-dir \"%~dp0data\\shared-data\" --new-window %*\r\n";
         }
 
         private void EnsureInstancePortableLayout(string instanceDir, string extensionMode, string coreMode)
@@ -1396,6 +1349,7 @@ namespace VSLauncher
 
             Directory.CreateDirectory(instanceUserDataDir);
             Directory.CreateDirectory(instanceExtensionsDir);
+            Directory.CreateDirectory(Path.Combine(instanceDataDir, "shared-data"));
 
             if (Directory.Exists(nestedVscodeDir))
             {
@@ -1450,10 +1404,16 @@ namespace VSLauncher
                 CopyCodeExecutable(codeExePath, instanceCodePath);
             }
 
-            if (!string.Equals(ReadAllTextSafe(Path.Combine(instanceDir, "launch.bat")),
-                BuildLaunchScript(extensionMode == "Shared"), StringComparison.Ordinal))
-                File.WriteAllText(Path.Combine(instanceDir, "launch.bat"),
-                    BuildLaunchScript(extensionMode == "Shared"), new UTF8Encoding(false));
+            bool useSharedExtensions = IsSharedExtensionsMode(extensionMode);
+            if (useSharedExtensions)
+                Directory.CreateDirectory(sharedExtDir);
+            else
+                Directory.CreateDirectory(instanceExtensionsDir);
+
+            string expectedBat = BuildLaunchScript(useSharedExtensions);
+            string batPath = Path.Combine(instanceDir, "launch.bat");
+            if (!string.Equals(ReadAllTextSafe(batPath), expectedBat, StringComparison.Ordinal))
+                File.WriteAllText(batPath, expectedBat, new UTF8Encoding(false));
         }
 
         private void CopyCorePayload(string sourceDir, string targetDir)
@@ -1611,23 +1571,35 @@ namespace VSLauncher
 
         private void LaunchVSCodeProfile(string executablePath, string workingDirectory, string userDataDir, string extensionsDir)
         {
-            Directory.CreateDirectory(userDataDir);
+            string fullUserDataDir = Path.GetFullPath(userDataDir);
+            string profileRoot = Path.GetDirectoryName(fullUserDataDir);
+            string sharedDataDir = Path.Combine(profileRoot, "shared-data");
+
+            Directory.CreateDirectory(fullUserDataDir);
             Directory.CreateDirectory(extensionsDir);
+            Directory.CreateDirectory(sharedDataDir);
 
             ProcessStartInfo psi = new ProcessStartInfo
             {
                 FileName = executablePath,
-                Arguments = BuildVSCodeArguments(userDataDir, extensionsDir),
+                Arguments = BuildVSCodeArguments(fullUserDataDir, extensionsDir, sharedDataDir),
                 WorkingDirectory = workingDirectory,
                 UseShellExecute = false
             };
+
+            // Force portable mode for this process only. Without this, a shared-core
+            // instance resolves the real path of the linked "resources" folder and
+            // disables portable mode, so VS Code falls back to the machine-wide
+            // %USERPROFILE%\.vscode-shared database (which holds the auth token).
+            psi.EnvironmentVariables["VSCODE_PORTABLE"] = profileRoot;
+
             Process.Start(psi);
         }
 
-        private string BuildVSCodeArguments(string userDataDir, string extensionsDir)
+        private string BuildVSCodeArguments(string userDataDir, string extensionsDir, string sharedDataDir)
         {
-            return string.Format("--user-data-dir \"{0}\" --extensions-dir \"{1}\" --new-window",
-                Path.GetFullPath(userDataDir), Path.GetFullPath(extensionsDir));
+            return string.Format("--user-data-dir \"{0}\" --extensions-dir \"{1}\" --shared-data-dir \"{2}\" --new-window",
+                Path.GetFullPath(userDataDir), Path.GetFullPath(extensionsDir), Path.GetFullPath(sharedDataDir));
         }
 
         private string ReadAllTextSafe(string path)
@@ -1665,10 +1637,43 @@ namespace VSLauncher
             if (!Regex.IsMatch(batContent, @"--user-data-dir\s+""?%~dp0data[\\/]user-data""?", RegexOptions.IgnoreCase)) return false;
             if (batContent.IndexOf("--new-window", StringComparison.OrdinalIgnoreCase) < 0) return false;
             if (batContent.IndexOf("%~dp0Code.exe", StringComparison.OrdinalIgnoreCase) < 0) return false;
+            if (batContent.IndexOf("--shared-data-dir", StringComparison.OrdinalIgnoreCase) < 0) return false;
+            if (!Regex.IsMatch(batContent, @"--shared-data-dir\s+""?%~dp0data[\\/]shared-data""?", RegexOptions.IgnoreCase)) return false;
+            if (!Regex.IsMatch(batContent, @"set\s+""?VSCODE_PORTABLE=%~dp0data""?", RegexOptions.IgnoreCase)) return false;
 
             if (useSharedExtensions)
                 return Regex.IsMatch(batContent, @"--extensions-dir\s+""?%~dp0\.\.[\\/]extensions""?", RegexOptions.IgnoreCase);
             return Regex.IsMatch(batContent, @"--extensions-dir\s+""?%~dp0data[\\/]extensions""?", RegexOptions.IgnoreCase);
+        }
+
+        private static bool IsSharedExtensionsMode(string extensionMode)
+        {
+            if (string.IsNullOrEmpty(extensionMode)) return false;
+            return string.Equals(extensionMode, "Shared", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(extensionMode, "shared", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string NormalizeExtensionMode(string extensionMode)
+        {
+            if (string.Equals(extensionMode, "isolated-copy", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(extensionMode, "Isolated (Copy)", StringComparison.OrdinalIgnoreCase))
+                return "isolated-copy";
+            if (string.Equals(extensionMode, "isolated-empty", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(extensionMode, "Isolated (Empty)", StringComparison.OrdinalIgnoreCase))
+                return "isolated-empty";
+            if (string.Equals(extensionMode, "isolated", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(extensionMode, "Isolated (Custom)", StringComparison.OrdinalIgnoreCase))
+                return "isolated";
+            return "shared";
+        }
+
+        private static string ExtensionModeLabel(string extensionMode)
+        {
+            string mode = NormalizeExtensionMode(extensionMode);
+            if (mode == "isolated-copy") return "Isolated (Copy)";
+            if (mode == "isolated-empty") return "Isolated (Empty)";
+            if (mode == "isolated") return "Isolated (Custom)";
+            return "Shared";
         }
 
         private void EnsureIsolatedVSCodeDataReady()
@@ -1685,6 +1690,7 @@ namespace VSLauncher
             string mainUserDataDir = Path.Combine(rootDir, "user-data");
             Directory.CreateDirectory(mainUserDataDir);
             Directory.CreateDirectory(sharedExtDir);
+            Directory.CreateDirectory(Path.Combine(rootDir, "shared-data"));
 
             if (Directory.Exists(portableDataDir))
             {
@@ -1784,11 +1790,9 @@ namespace VSLauncher
             btnCreate.Enabled = false;
             lblStatus.Text = string.Format("Creating instance '{0}'...", name);
 
-            string coreMode = rbCoreSeparate.Checked ? "separate" : "shared";
-            const string extMode = "isolated-empty";
-
-            bool cloneProfile = rbProfileClone.Checked;
-            InstanceInfo cloneSource = cbCloneSource.SelectedItem as InstanceInfo;
+            string coreMode = rbTypeSeparate.Checked ? "separate" : "shared";
+            string extMode = rbTypeSharedExt.Checked ? "shared" : rbTypeSharedEmpty.Checked ? "isolated-empty" : "isolated-copy";
+            bool cloneProfile = rbTypeSeparate.Checked;
 
             bool launchNow = chkLaunchNow.Checked;
             bool makeShortcut = chkCreateShortcut.Checked;
@@ -1803,8 +1807,9 @@ namespace VSLauncher
                     string userDataDir = Path.Combine(dataDir, "user-data");
                     Directory.CreateDirectory(userDataDir);
 
+                    Directory.CreateDirectory(Path.Combine(dataDir, "shared-data"));
                     Directory.CreateDirectory(Path.Combine(dataDir, "extensions"));
-                    string batContent = BuildLaunchScript(false);
+                    string batContent = BuildLaunchScript(IsSharedExtensionsMode(extMode));
 
                     string batPath = Path.Combine(targetDir, "launch.bat");
                     File.WriteAllText(batPath, batContent);
@@ -1813,18 +1818,15 @@ namespace VSLauncher
                     string json = string.Format("{{\r\n  \"name\": \"{0}\",\r\n  \"coreMode\": \"{1}\",\r\n  \"extensionMode\": \"{2}\",\r\n  \"createdAt\": \"{3}\"\r\n}}\r\n",
                         name, coreMode, extMode, DateTime.UtcNow.ToString("o"));
                     File.WriteAllText(Path.Combine(targetDir, "instance.json"), json);
-                    EnsureInstancePortableLayout(targetDir, "Isolated (Empty)", coreMode);
+                    EnsureInstancePortableLayout(targetDir, extMode, coreMode);
 
-                    // Profile cloning
-                    if (cloneProfile && cloneSource != null)
+                    // The fully separate preset starts from the main profile's settings,
+                    // but never copies authentication/session storage.
+                    if (cloneProfile)
                     {
-                        string srcUserData = Path.Combine(cloneSource.DirectoryPath, "data", "user-data");
-                        if (!Directory.Exists(srcUserData))
-                            srcUserData = Path.Combine(cloneSource.DirectoryPath, "user-data");
-                        if (Directory.Exists(srcUserData))
-                        {
-                            CopyProfilePreferences(srcUserData, userDataDir);
-                        }
+                        string mainUserData = Path.Combine(rootDir, "user-data");
+                        if (Directory.Exists(mainUserData))
+                            CopyProfilePreferences(mainUserData, userDataDir);
                     }
 
                     if (makeShortcut)
@@ -1852,7 +1854,7 @@ namespace VSLauncher
                         {
                             if (File.Exists(codeExePath))
                             {
-                                bool useSharedExtensions = extMode == "shared";
+                                bool useSharedExtensions = IsSharedExtensionsMode(extMode);
                                 string extensionsDir = useSharedExtensions
                                     ? sharedExtDir
                                     : Path.Combine(targetDir, "data", "extensions");

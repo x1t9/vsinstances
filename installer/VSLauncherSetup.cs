@@ -5,6 +5,8 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
 namespace VSLauncherInstaller
@@ -75,7 +77,7 @@ namespace VSLauncherInstaller
 
         private void InitializeUI()
         {
-            this.Text = "VS Launcher Setup v1.5.0";
+            this.Text = "VS Launcher Setup v1.6.0";
             this.Size = new Size(540, 440);
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
@@ -95,7 +97,7 @@ namespace VSLauncherInstaller
 
             Label lblTitle = new Label
             {
-                Text = "VS Launcher Setup v1.5.0",
+                Text = "VS Launcher Setup v1.6.0",
                 ForeColor = Color.White,
                 Font = new Font("Segoe UI", 13F, FontStyle.Bold),
                 Location = new Point(14, 10),
@@ -344,11 +346,18 @@ namespace VSLauncherInstaller
                     + "  exit /b 1\r\n"
                     + ")\r\n"
                     + "if not exist \"%~dp0data\\user-data\" mkdir \"%~dp0data\\user-data\"\r\n"
+                    + "if not exist \"%~dp0data\\shared-data\" mkdir \"%~dp0data\\shared-data\"\r\n"
                     + "if not exist \"%~dp0data\\extensions\" mkdir \"%~dp0data\\extensions\"\r\n"
-                    + "start \"\" \"%~dp0Code.exe\" --user-data-dir \"%~dp0data\\user-data\" --extensions-dir \"%~dp0data\\extensions\" --new-window %*\r\n";
+                    + "set \"VSCODE_PORTABLE=%~dp0data\"\r\n"
+                    + "start \"\" \"%~dp0Code.exe\" --user-data-dir \"%~dp0data\\user-data\" --extensions-dir \"%~dp0data\\extensions\" --shared-data-dir \"%~dp0data\\shared-data\" --new-window %*\r\n";
                 File.WriteAllText(Path.Combine(templateDir, "launch.bat"), templateBat);
 
-                // 3. Create sample instance1 only for a fresh install with no existing instances
+                // 3. Upgrade existing instance launch scripts so shortcuts use the
+                // new shared-storage isolation immediately, without waiting for a
+                // launcher refresh. Existing profile data is never touched.
+                UpdateExistingInstanceScripts(dest);
+
+                // 4. Create sample instance1 only for a fresh install with no existing instances
                 if (!hasAnyInstance)
                 {
                     string inst1Dir = Path.Combine(dest, "instance1");
@@ -362,33 +371,34 @@ namespace VSLauncherInstaller
                     }
 
                     Directory.CreateDirectory(Path.Combine(inst1Dir, "data", "user-data"));
+                    Directory.CreateDirectory(Path.Combine(inst1Dir, "data", "shared-data"));
                     Directory.CreateDirectory(Path.Combine(inst1Dir, "data", "extensions"));
 
                     string inst1JsonPath = Path.Combine(inst1Dir, "instance.json");
                     if (!File.Exists(inst1JsonPath))
                     {
-                        string inst1Json = "{\r\n  \"name\": \"instance1\",\r\n  \"extensionMode\": \"isolated-empty\",\r\n  \"createdAt\": \"" + DateTime.UtcNow.ToString("o") + "\"\r\n}\r\n";
+                        string inst1Json = "{\r\n  \"name\": \"instance1\",\r\n  \"coreMode\": \"shared\",\r\n  \"extensionMode\": \"isolated-empty\",\r\n  \"createdAt\": \"" + DateTime.UtcNow.ToString("o") + "\"\r\n}\r\n";
                         File.WriteAllText(inst1JsonPath, inst1Json);
                     }
                 }
 
-                // 4. Create/update README.md
-                string readmeContent = "# VS Launcher v1.5.0 (Portable Multi-Instance Visual Studio Code)\r\n\r\n"
+                // 5. Create/update README.md
+                string readmeContent = "# VS Launcher v1.6.0 (Portable Multi-Instance Visual Studio Code)\r\n\r\n"
                     + "Welcome to VS Launcher! To get started:\r\n"
                     + "1. Launch Launcher.exe\r\n"
                     + "2. If VS Code core is not installed, click 'Install VS Code' in the top-right header to download and unpack the portable VS Code core.\r\n"
-                    + "3. Choose Shared Core to link the core files and folders into an instance (Code.exe is copied), or Create Separate VS Code to copy the full core into the instance.\r\n\r\n"
-                    + "Both modes create a root-level data folder for the instance's isolated profile and extensions. Each instance launches its own copied Code.exe beside that data folder so portable mode uses the instance's profile and keeps its sign-in between launches. Existing instances are migrated without replacing their profile. Cloning a profile copies preferences only, not login/session data. Sign in separately in each instance. Updates preserve existing instance data.\r\n";
+                    + "3. Choose an instance type: shared core with shared extensions, shared core with empty extensions, or fully separate (copies the main core, extensions, and settings).\r\n\r\n"
+                    + "Every instance uses a private data folder for its profile, extensions, and VS Code shared storage. The launcher passes --user-data-dir, --extensions-dir, and --shared-data-dir, and sets VSCODE_PORTABLE for the instance. Sign-in and session secrets therefore stay inside that instance and never touch the installed VS Code or another instance. Authentication is not copied when creating an instance, so sign in separately in each instance. Existing profiles are preserved. Updates preserve existing instance data.\r\n";
                 File.WriteAllText(Path.Combine(dest, "README.md"), readmeContent);
 
-                // 5. Create Desktop shortcut
+                // 6. Create Desktop shortcut
                 if (chkDesktopShortcut.Checked)
                 {
                     string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
                     CreateShortcut(Path.Combine(desktop, "VS Launcher.lnk"), exePath, dest);
                 }
 
-                // 6. Create Start Menu shortcut
+                // 7. Create Start Menu shortcut
                 if (chkStartMenuShortcut.Checked)
                 {
                     string startMenu = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), "VS Launcher");
@@ -518,6 +528,62 @@ namespace VSLauncherInstaller
             }
             catch { }
             return false;
+        }
+
+        private void UpdateExistingInstanceScripts(string root)
+        {
+            foreach (string dir in Directory.GetDirectories(root))
+            {
+                string name = Path.GetFileName(dir);
+                string lower = name.ToLowerInvariant();
+                if (lower == "vscode" || lower == "_template" || lower == "installer"
+                    || lower.StartsWith(".") || lower == "$recycle.bin" || lower == "vscode_update_temp")
+                    continue;
+
+                string batPath = Path.Combine(dir, "launch.bat");
+                string jsonPath = Path.Combine(dir, "instance.json");
+                if (!File.Exists(batPath) && !File.Exists(jsonPath))
+                    continue;
+
+                try
+                {
+                    string json = File.Exists(jsonPath) ? File.ReadAllText(jsonPath) : string.Empty;
+                    string bat = File.Exists(batPath) ? File.ReadAllText(batPath) : string.Empty;
+                    bool sharedExtensions = Regex.IsMatch(json,
+                        "\"extensionMode\"\\s*:\\s*\"shared\"", RegexOptions.IgnoreCase);
+                    if (!sharedExtensions && bat.IndexOf(@"%~dp0..\extensions", StringComparison.OrdinalIgnoreCase) >= 0)
+                        sharedExtensions = true;
+
+                    Directory.CreateDirectory(Path.Combine(dir, "data", "shared-data"));
+                    if (sharedExtensions)
+                        Directory.CreateDirectory(Path.Combine(root, "extensions"));
+                    else
+                        Directory.CreateDirectory(Path.Combine(dir, "data", "extensions"));
+
+                    // Only replace old scripts. Leave scripts that already include
+                    // the shared-data isolation unchanged.
+                    if (bat.IndexOf("--shared-data-dir", StringComparison.OrdinalIgnoreCase) < 0)
+                        File.WriteAllText(batPath, BuildInstanceLaunchScript(sharedExtensions), new UTF8Encoding(false));
+                }
+                catch { }
+            }
+        }
+
+        private static string BuildInstanceLaunchScript(bool useSharedExtensions)
+        {
+            string extensionsDirectory = useSharedExtensions
+                ? @"%~dp0..\extensions"
+                : @"%~dp0data\extensions";
+            return "@echo off\r\n"
+                + "if not exist \"%~dp0Code.exe\" (\r\n"
+                + "  echo Portable VS Code files are missing. Open VS Launcher to repair this instance.\r\n"
+                + "  exit /b 1\r\n"
+                + ")\r\n"
+                + "if not exist \"%~dp0data\\user-data\" mkdir \"%~dp0data\\user-data\"\r\n"
+                + "if not exist \"%~dp0data\\shared-data\" mkdir \"%~dp0data\\shared-data\"\r\n"
+                + "if not exist \"" + extensionsDirectory + "\" mkdir \"" + extensionsDirectory + "\"\r\n"
+                + "set \"VSCODE_PORTABLE=%~dp0data\"\r\n"
+                + "start \"\" \"%~dp0Code.exe\" --user-data-dir \"%~dp0data\\user-data\" --extensions-dir \"" + extensionsDirectory + "\" --shared-data-dir \"%~dp0data\\shared-data\" --new-window %*\r\n";
         }
 
         private void ExtractEmbeddedFile(string resourceName, string outputPath)

@@ -1,6 +1,6 @@
-# VS Launcher v1.5.0 (Portable Multi-Instance Visual Studio Code)
+# VS Launcher v1.6.0 (Portable Multi-Instance Visual Studio Code)
 
-VS Launcher manages portable VS Code instances. Each instance has its own `Code.exe` beside a private `data/` folder. This placement matters: VS Code portable mode uses the `data/` folder beside the executable and can ignore `--user-data-dir`. The launcher therefore copies `Code.exe` into each instance so that its GitHub sign-in, settings, and extension state persist in that instance across launches and updates.
+VS Launcher manages portable VS Code instances. Each instance has its own `Code.exe`, profile, extensions, and VS Code shared storage. The launcher supplies absolute `--user-data-dir`, `--extensions-dir`, and `--shared-data-dir` paths and sets `VSCODE_PORTABLE` for the instance process. That keeps sign-in/session secrets, settings, and extensions inside the instance instead of in the machine-wide `%USERPROFILE%\.vscode-shared` database.
 
 ## Install and update
 
@@ -12,22 +12,26 @@ The launcher and installer request administrator privileges. Approve the Windows
 
 ## Use instances
 
-Create an instance and choose one of the core modes:
+Create an instance and choose one of three types:
 
-- **Shared Core** links VS Code core files and folders from `vscode/` into the instance, while copying `Code.exe`.
-- **Create Separate VS Code** copies the VS Code core into the instance.
+- **Shared core + shared extensions** links the VS Code core from `vscode/` into the instance (while copying `Code.exe`) and uses the root `extensions/` folder.
+- **Shared core + empty extensions** links the same core, but starts with a private, empty `data/extensions/` folder.
+- **Fully separate (copy main)** copies the full VS Code core, copies the root `extensions/` folder, and clones the main profile's settings, keybindings, tasks, and snippets. Nothing is shared afterward.
 
-Both modes keep the instance's profile and extensions in `data/user-data/` and `data/extensions/`. Existing instances are migrated to this layout without replacing profile files. Sign in once in each instance; sessions are not copied from the main VS Code profile or another instance. Profile cloning copies settings, keybindings, tasks, and snippets only.
+Every type gets a private `data/user-data/` profile and `data/shared-data/` shared-storage folder. Authentication is never copied between instances or from the installed VS Code; sign in once in each instance. Existing profiles are migrated to this layout without replacing profile files.
 
-Select an instance to launch it, open its folder, create a desktop shortcut, rename it, refresh the instance list, or delete it and its data. Shortcuts launch the instance directly. Shared Core links additional version-specific core folders during refresh; Separate VS Code copies new folders and refreshes its core after VS Code updates.
+Select an instance to launch it, open its folder, create a desktop shortcut, rename it, refresh the instance list, or delete it and its data. Shortcuts launch the instance directly. Shared-core instances link additional version-specific core folders during refresh; separate instances copy new folders and refresh their core after VS Code updates.
 
 ## Files and data
 
 - `Launcher.exe` is the VS Launcher application.
 - `vscode/` contains the downloaded VS Code core; it is not included in the repository or portable package.
-- Root `user-data/` and `extensions/` are used by **Open Main**. Each instance's `data/user-data/` is its persistent, separate VS Code profile, including its authentication/session state.
-- Instance folders contain `Code.exe`, `launch.bat`, `instance.json`, and private `data/user-data/` and `data/extensions/` folders.
+- Root `user-data/` and `extensions/` are used by **Open Main**. Root `shared-data/` is the main profile's private VS Code shared storage.
+- Each instance's `data/user-data/`, `data/extensions/`, and `data/shared-data/` hold its profile, extensions, and authentication/session state.
+- Instance folders contain `Code.exe`, `launch.bat`, `instance.json`, and the private `data/` folders.
 - `_template/launch.bat` is the sample instance launch script.
+
+Always launch shared-core instances with the launcher or their desktop shortcut. Double-clicking `Code.exe` directly bypasses the isolation flags and `VSCODE_PORTABLE`, so it would fall back to the machine-wide shared storage. Fully separate instances are self-contained and can also be started from their own `Code.exe`.
 
 ## Build
 

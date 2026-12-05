@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.6.0
+
+- Fix instance sign-in isolation by giving every instance its own VS Code shared-storage database through `--shared-data-dir` and `VSCODE_PORTABLE`, instead of falling back to `%USERPROFILE%\.vscode-shared`.
+- Isolate the main profile with its own root-level `shared-data` folder so the installed VS Code and launcher instances no longer share authentication tokens.
+- Regenerate launcher and `launch.bat` arguments automatically for existing instances while leaving `data/user-data` and installed VS Code data untouched.
+- Add three instance types: shared core with shared extensions, shared core with empty extensions, and fully separate with a copied core, root extensions, and main settings.
+- Preserve existing profiles, extensions, and VS Code core during updates. Authentication is intentionally not copied; sign in once per instance after upgrading.
+
 ## v1.5.0
 
 - Copy `Code.exe` into each instance so VS Code portable mode uses the adjacent per-instance `data/user-data` profile instead of resolving the shared core path; preserve each instance's GitHub sign-in across launches.
